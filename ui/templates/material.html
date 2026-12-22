@@ -1,0 +1,7 @@
+{{define "content"}}{{$m := .D}}
+<div class="page-head"><h1>{{$m.Label}}{{if not $m.Active}} {{badge "muted" "Not in use"}}{{end}}</h1><div class="actions">{{if and $m.Active (can $ "operator")}}<a class="button" href="/lots/new?material={{$m.Code}}">Receive a lot</a>{{end}}{{if can $ "supervisor"}}<a class="button ghost" href="/materials/{{$m.ID}}/edit">Edit</a>{{end}}</div></div>
+<section class="card"><dl class="facts"><dt>Kind</dt><dd>{{$m.KindName}}{{if $m.Printed}}, printed{{end}}</dd><dt>Usable stock</dt><dd>{{num $m.Usable}} {{$m.Unit}} <span class="hint">released and not expired</span></dd>
+<dt>Reconciliation limits</dt><dd>{{$m.Low}} to {{$m.High}}%</dd><dt>Planned waste</dt><dd>{{pct $m.StdWaste}}</dd><dt>Cost</dt><dd>{{$m.Cost}} per {{$m.Unit}}</dd><dt>Weight</dt><dd>{{if $m.Grams}}{{$m.Grams}} g per {{$m.Unit}}{{else}}Not set{{end}}</dd>
+<dt>Used in</dt><dd>{{range $m.Products}}<a href="/products/{{.ID}}">{{.Label}}</a> {{else}}No product{{end}}</dd></dl></section>
+<h2>Lots</h2>{{template "lottable" $m.Lots}}{{template "history" $m.History}}
+{{end}}

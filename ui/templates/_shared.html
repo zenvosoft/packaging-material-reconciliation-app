@@ -1,0 +1,29 @@
+{{define "fields"}}{{$p := .}}{{range .Fields}}{{$id := printf "%s-%s" $p.ID .Name}}{{if eq .Kind "check"}}
+<label class="check wide"><input type="checkbox" name="{{.Name}}" value="on"{{if $p.F.Bool .Name}} checked{{end}}> {{.Label}}</label>
+{{- else}}
+<div class="field{{if .Wide}} wide{{end}}"><label for="{{$id}}">{{.Label}}</label>
+{{- if eq .Kind "choose"}}{{$v := $p.F.Get .Name}}<select id="{{$id}}" name="{{.Name}}"{{if .Required}} required{{end}}><option value="">{{if .Required}}Choose…{{else}}–{{end}}</option>{{range .Options}}<option value="{{.Value}}"{{if eq .Value $v}} selected{{end}}>{{.Label}}</option>{{end}}</select>
+{{- else if eq .Kind "area"}}<textarea id="{{$id}}" name="{{.Name}}" rows="3"{{if .Max}} maxlength="{{.Max}}"{{end}}{{if .Required}} required{{end}}>{{$p.F.Get .Name}}</textarea>
+{{- else}}<input id="{{$id}}" name="{{.Name}}" type="{{.Kind}}" value="{{$p.F.Get .Name}}"{{if .Max}} maxlength="{{.Max}}"{{end}}{{if .Min}} min="{{.Min}}"{{end}}{{if .Step}} step="{{.Step}}"{{end}}{{if .Required}} required{{end}}>{{end}}
+{{- if .Hint}}<span class="hint">{{.Hint}}</span>{{end}}{{with index $p.F.Errors .Name}}<span class="field-error">{{.}}</span>{{end}}</div>{{end}}{{end}}{{end}}
+
+{{define "history"}}
+<section class="card no-print"><h2>History</h2>
+{{if .}}<ul class="history">{{range .}}<li><span class="hint">{{datetime .CreatedAt}}</span> <strong>{{.Actor}}</strong> {{.Action}}{{if .Detail}}: {{.Detail}}{{end}}</li>{{end}}</ul>
+{{else}}<p class="empty">Nothing recorded yet.</p>{{end}}</section>
+{{end}}
+
+{{define "ordertable"}}
+<div class="table-wrap"><table>
+<thead><tr><th>Order</th><th>Product</th><th>Batch</th><th>Line</th><th class="num">Planned</th><th class="num">Good</th><th>State</th><th>Open points</th></tr></thead>
+<tbody>{{range .}}<tr><td><a href="/orders/{{.ID}}">{{.Number}}</a></td><td>{{.Product.Label}}</td><td>{{.Batch}}</td><td>{{.Line.Name}}</td><td class="num">{{.Planned}}</td><td class="num">{{if .EndedAt.IsZero}}–{{else}}{{.Good}}{{end}}</td><td>{{badge .StatusKind .StatusText}}</td>
+<td>{{if .Outside}}{{badge "bad" (printf "%d outside limits" .Outside)}} {{end}}{{if .Waiting}}{{badge "warn" (printf "%d to approve" .Waiting)}}{{end}}</td></tr>
+{{else}}<tr><td colspan="8" class="empty">No orders found.</td></tr>{{end}}</tbody></table></div>
+{{end}}
+
+{{define "lottable"}}
+<div class="table-wrap"><table>
+<thead><tr><th>Material</th><th>Lot</th><th>Supplier</th><th>Artwork</th><th>Use by</th><th class="num">In store</th><th>State</th></tr></thead>
+<tbody>{{range .}}<tr><td><a href="/materials/{{.MaterialID}}">{{.Material.Label}}</a></td><td><a href="/lots/{{.ID}}">{{.Number}}</a></td><td>{{.Supplier}}</td><td>{{.Artwork}}</td><td>{{date .Expiry}}</td><td class="num">{{.OnHandText}}</td><td>{{badge .StatusKind .StatusText}}</td></tr>
+{{else}}<tr><td colspan="7" class="empty">No lots found.</td></tr>{{end}}</tbody></table></div>
+{{end}}

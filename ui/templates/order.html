@@ -1,0 +1,83 @@
+{{define "content"}}{{$o := .D}}{{$work := and $o.Open (can $ "operator")}}{{$boss := can $ "supervisor"}}
+<div class="page-head"><h1>Order {{$o.Number}} {{badge $o.StatusKind $o.StatusText}}</h1><div class="actions">
+<button class="ghost" type="button" data-print>Print</button>
+{{if and $boss (eq $o.Status "planned")}}<a class="button ghost" href="/orders/{{$o.ID}}/edit">Edit</a>{{end}}
+{{if and (can $ "operator") (eq $o.Status "planned") $o.Start.Verified}}<form method="post" action="/orders/{{$o.ID}}/start">{{csrf $}}<button type="submit">Start packing</button></form>{{end}}
+{{if and $boss $o.Ready}}<form method="post" action="/orders/{{$o.ID}}/close" data-confirm="Close this order? Entries cannot be changed afterwards.">{{csrf $}}<button type="submit">Close the order</button></form>{{end}}
+</div></div>
+<section class="card"><dl class="facts">
+<dt>Product</dt><dd><a href="/products/{{$o.ProductID}}">{{$o.Product.Label}}</a></dd><dt>Batch</dt><dd>{{$o.Batch}}</dd><dt>Line</dt><dd>{{$o.Line.Name}}</dd>
+<dt>Planned</dt><dd>{{$o.Planned}} packs{{if not $o.Due.IsZero}}, due {{date $o.Due}}{{end}}</dd>
+{{if not $o.StartedAt.IsZero}}<dt>Packing</dt><dd>{{datetime $o.StartedAt}} to {{datetime $o.EndedAt}}</dd>{{end}}
+{{if not $o.EndedAt.IsZero}}<dt>Packs</dt><dd>{{$o.Good}} good ({{pct $o.Yield}} of plan), {{$o.Samples}} samples, {{$o.Rejected}} destroyed</dd>{{end}}
+{{if $o.ClosedBy}}<dt>Closed</dt><dd>{{datetime $o.ClosedAt}} by {{$o.ClosedBy}}</dd>{{end}}
+{{if $o.Note}}<dt>Note</dt><dd>{{$o.Note}}</dd>{{end}}
+</dl></section>
+
+<h2>Reconciliation</h2>
+<div class="table-wrap"><table>
+<thead><tr><th>Material</th><th class="num">Issued</th><th class="num">In packs</th><th class="num">Wasted</th><th class="num">Returned</th><th class="num">Difference</th><th class="num">Reconciled</th><th class="num">Limits</th><th>Result</th></tr></thead>
+<tbody>{{range $o.Balances}}<tr><td><a href="/materials/{{.MaterialID}}">{{.Material.Label}}</a><br><span class="hint">{{.Text .Qty}} for every {{.Per}} pack{{if ne .Per 1}}s{{end}}</span></td>
+<td class="num">{{.Text .Issued}}</td>{{if $o.EndedAt.IsZero}}<td class="num">–</td><td class="num">{{.Text .Wasted}}</td><td class="num">{{.Text .Returned}}</td><td class="num hint">{{.Text .OnLine}} at the line</td><td class="num">–</td>
+{{else}}<td class="num">{{.Text .InPacks}}</td><td class="num">{{.Text .Wasted}}</td><td class="num">{{.Text .Returned}}</td><td class="num">{{.Text .Difference}}</td><td class="num">{{.PercentText}}</td>{{end}}
+<td class="num nowrap">{{.Low}} to {{.High}}%</td><td>{{badge .ResultKind .ResultText}}</td></tr>{{end}}</tbody></table></div>
+<p class="hint">Difference = issued − in packs − wasted − returned; a positive figure is missing material. Reconciled = (in packs + wasted + returned) ÷ issued × 100. In packs = (good + sample + destroyed packs) × quantity for a pack, pieces rounded up.</p>
+
+{{if not $o.EndedAt.IsZero}}<h2>Consumption against standard</h2>
+<div class="table-wrap"><table><thead><tr><th>Material</th><th class="num">Consumed</th><th class="num">Standard</th><th class="num">Above standard</th><th class="num">Cost of it</th><th class="num">Counted waste</th></tr></thead>
+<tbody>{{range $o.Balances}}<tr><td>{{.Material.Label}}</td><td class="num">{{.Text .Net}}</td><td class="num">{{.Text .Standard}}</td><td class="num">{{.Text .Over}}</td><td class="num">{{printf "%.2f" .OverCost}}</td><td class="num">{{pct .WastePercent}}</td></tr>{{end}}</tbody>
+<tfoot><tr><th colspan="4">Total</th><th class="num">{{printf "%.2f" $o.OverCost}}</th><th></th></tr></tfoot></table></div>
+<p class="hint">Consumed = issued − returned. Standard = use in good packs × (1 + planned waste). Counted waste = wasted ÷ consumed × 100.</p>{{end}}
+
+<div class="grid two">
+<section class="card"><h2>Line clearance before the start</h2>
+{{if $o.Start.DoneBy}}<p>Cleared by {{$o.Start.DoneBy}}, {{datetime $o.Start.CreatedAt}}{{if $o.Start.Note}}: {{$o.Start.Note}}{{end}}</p>{{else if $o.Start.Note}}<p>{{badge "bad" "Refused"}} {{$o.Start.Note}}</p>{{end}}
+{{if $o.Start.Verified}}<p>{{badge "good" "Checked"}} by {{$o.Start.VerifiedBy}}, {{datetime $o.Start.VerifiedAt}}</p>
+{{else if and $work (eq $o.Status "planned")}}{{if $o.Start.DoneBy}}{{if ne $o.Start.DoneBy $.User.Username}}
+<form method="post" action="/orders/{{$o.ID}}/verify">{{csrf $}}<input type="hidden" name="stage" value="start"><div class="field"><label for="vs-note">What is still there, if you refuse</label><input id="vs-note" name="note" maxlength="300"></div><div class="actions"><button type="submit" name="result" value="ok">The line is clear</button><button class="danger" type="submit" name="result" value="back">Refuse</button></div></form>
+{{else}}<p class="hint">Another person has to check the line now.</p>{{end}}{{else}}
+<form method="post" action="/orders/{{$o.ID}}/clear">{{csrf $}}<input type="hidden" name="stage" value="start">
+<label class="check"><input type="checkbox" name="check1" value="on"> Material, packs and papers of the last order are gone</label>
+<label class="check"><input type="checkbox" name="check2" value="on"> Material at the line belongs to this order and has the right artwork</label>
+<label class="check"><input type="checkbox" name="check3" value="on"> Batch number and dates in the coder are right</label>
+<label class="check"><input type="checkbox" name="check4" value="on"> Counters and reject bins are empty</label>
+<div class="field"><label for="cs-note">Note</label><input id="cs-note" name="note" maxlength="300"></div><button type="submit">Sign the clearance</button></form>{{end}}
+{{else if not $o.Start.ID}}<p class="hint">Not signed.</p>{{end}}</section>
+<section class="card"><h2>Line clearance after the end</h2>
+{{if $o.End.DoneBy}}<p>Cleared by {{$o.End.DoneBy}}, {{datetime $o.End.CreatedAt}}{{if $o.End.Note}}: {{$o.End.Note}}{{end}}</p>{{else if $o.End.Note}}<p>{{badge "bad" "Refused"}} {{$o.End.Note}}</p>{{end}}
+{{if $o.End.Verified}}<p>{{badge "good" "Checked"}} by {{$o.End.VerifiedBy}}, {{datetime $o.End.VerifiedAt}}</p>
+{{else if and $work (eq $o.Status "ended")}}{{if $o.End.DoneBy}}{{if ne $o.End.DoneBy $.User.Username}}
+<form method="post" action="/orders/{{$o.ID}}/verify">{{csrf $}}<input type="hidden" name="stage" value="end"><div class="field"><label for="ve-note">What is still there, if you refuse</label><input id="ve-note" name="note" maxlength="300"></div><div class="actions"><button type="submit" name="result" value="ok">The line is clear</button><button class="danger" type="submit" name="result" value="back">Refuse</button></div></form>
+{{else}}<p class="hint">Another person has to check the line now.</p>{{end}}{{else}}
+<form method="post" action="/orders/{{$o.ID}}/clear">{{csrf $}}<input type="hidden" name="stage" value="end">
+<label class="check"><input type="checkbox" name="check1" value="on"> All remaining material is counted and booked</label>
+<label class="check"><input type="checkbox" name="check2" value="on"> Material with batch data is destroyed</label>
+<label class="check"><input type="checkbox" name="check3" value="on"> Conveyors, bins and the floor were searched</label>
+<label class="check"><input type="checkbox" name="check4" value="on"> The batch number is deleted in the coder</label>
+<div class="field"><label for="ce-note">Note</label><input id="ce-note" name="note" maxlength="300"></div><button type="submit">Sign the clearance</button></form>{{end}}
+{{else if not $o.End.ID}}<p class="hint">Follows when packing has ended.</p>{{end}}</section>
+</div>
+
+{{if $work}}
+{{if or (eq $o.Status "running") (eq $o.Status "ended")}}<section class="card no-print"><h2>{{if eq $o.Status "running"}}End packing and count the packs{{else}}Correct the pack counts{{end}}</h2>
+<form class="inline" method="post" action="/orders/{{$o.ID}}/packs">{{csrf $}}{{template "fields" .D.Packs}}<button type="submit">{{if eq $o.Status "running"}}End packing{{else}}Correct{{end}}</button></form></section>{{end}}
+<section class="card no-print"><h2>Issue to the line</h2>{{if .D.Lots}}<form class="inline" method="post" action="/orders/{{$o.ID}}/issue">{{csrf $}}{{template "fields" .D.Issue}}<button type="submit">Issue</button></form>{{else}}<p class="hint">There is no released lot of these materials in the store.</p>{{end}}</section>
+{{if .D.Used}}{{if ne $o.Status "planned"}}<section class="card no-print"><h2>Book waste</h2><form class="inline" method="post" action="/orders/{{$o.ID}}/waste">{{csrf $}}{{template "fields" .D.Waste}}<button type="submit">Book waste</button></form><p class="hint">Loose material only. Complete packs that were destroyed belong to the pack counts.</p></section>{{end}}
+<section class="card no-print"><h2>Return to the store</h2><form class="inline" method="post" action="/orders/{{$o.ID}}/return">{{csrf $}}{{template "fields" .D.Return}}<button type="submit">Return</button></form></section>{{end}}
+{{if and (eq $o.Status "ended") .D.ToExplain}}<section class="card no-print suspect"><h2>Explain a difference</h2><form method="post" action="/orders/{{$o.ID}}/explain">{{csrf $}}<div class="form-grid">{{template "fields" .D.Explain}}</div><button type="submit">Save the explanation</button></form></section>{{end}}
+{{end}}
+
+{{if $o.Investigations}}<h2>Explanations</h2>{{range $o.Investigations}}<section class="card"><h2>{{.Material.Label}}, {{.DifferenceText}} ({{num .Percent}}%) {{badge .StatusKind .StatusText}}</h2>
+<dl class="facts"><dt>Cause</dt><dd>{{index $.D.Causes .Cause}}</dd><dt>Found</dt><dd class="pre">{{.Text}}</dd>{{if .Action}}<dt>Action</dt><dd>{{.Action}}</dd>{{end}}<dt>Written by</dt><dd>{{.By}}, {{datetime .CreatedAt}}</dd>{{if .ReviewedBy}}<dt>Reviewed by</dt><dd>{{.ReviewedBy}}, {{datetime .ReviewedAt}}{{if .ReviewNote}}: {{.ReviewNote}}{{end}}</dd>{{end}}</dl>
+{{if and $boss (eq .Status "open") (eq $o.Status "ended")}}{{if ne .By $.User.Username}}<form class="inline no-print" method="post" action="/orders/{{$o.ID}}/investigations/{{.ID}}/review">{{csrf $}}<div class="field"><label for="r-{{.ID}}">Note</label><input id="r-{{.ID}}" name="note" maxlength="300"></div><button type="submit" name="result" value="approve">Approve</button><button class="danger" type="submit" name="result" value="back">Send back</button></form>{{else}}<p class="hint">Another person has to approve your explanation.</p>{{end}}{{end}}</section>{{end}}{{end}}
+
+<h2>Issues, waste and returns</h2>
+<div class="table-wrap"><table><thead><tr><th>Time</th><th>Entry</th><th>Material</th><th>Lot</th><th class="num">Quantity</th><th>Reason and note</th><th>By</th>{{if and $boss $o.Open}}<th class="no-print"></th>{{end}}</tr></thead>
+<tbody>{{range $o.Entries}}<tr{{if not .Valid}} class="void"{{end}}><td class="nowrap">{{datetime .CreatedAt}}</td><td>{{.KindText}}</td><td>{{.Material.Label}}</td><td><a href="/lots/{{.LotID}}">{{.Lot.Number}}</a></td><td class="num">{{.QtyText}}</td>
+<td>{{.Reason.Name}}{{if .Coded}} (batch data printed){{end}} {{.Note}}{{if not .Valid}} <strong>Taken back by {{.VoidedBy}}: {{.VoidReason}}</strong>{{end}}</td><td>{{.By}}</td>
+{{if and $boss $o.Open}}<td class="no-print">{{if .Valid}}<form class="inline small" method="post" action="/orders/{{$o.ID}}/entries/{{.ID}}/void" data-confirm="Take this entry back?">{{csrf $}}<input name="reason" required maxlength="200" placeholder="Reason" aria-label="Reason for taking back entry {{.ID}}"><button class="ghost" type="submit">Take back</button></form>{{end}}</td>{{end}}</tr>
+{{else}}<tr><td colspan="8" class="empty">Nothing has been issued yet.</td></tr>{{end}}</tbody></table></div>
+{{if and $boss (or (eq $o.Status "planned") (eq $o.Status "closed"))}}{{$act := "cancel"}}{{if eq $o.Status "closed"}}{{$act = "reopen"}}{{end}}
+<section class="card no-print"><h2>{{if eq $act "cancel"}}Cancel the order{{else}}Reopen the order{{end}}</h2><form class="inline" method="post" action="/orders/{{$o.ID}}/{{$act}}">{{csrf $}}<div class="field"><label for="x-reason">Reason</label><input id="x-reason" name="reason" required maxlength="300"></div><button class="{{if eq $act "cancel"}}danger{{else}}ghost{{end}}" type="submit">{{if eq $act "cancel"}}Cancel order{{else}}Reopen{{end}}</button></form></section>{{end}}
+{{template "history" $o.History}}
+{{end}}

@@ -1,0 +1,17 @@
+{{define "content"}}{{$l := .D}}
+<div class="page-head"><h1>{{$l.Material.Code}} lot {{$l.Number}} {{badge $l.StatusKind $l.StatusText}}</h1></div>
+{{if not $l.Balanced}}<p class="flash error">The ledger adds up to {{num $l.Sum}}, but the stock says {{num $l.OnHand}}. This points to damaged data.</p>{{end}}
+<section class="card"><dl class="facts"><dt>Material</dt><dd><a href="/materials/{{$l.MaterialID}}">{{$l.Material.Label}}</a></dd><dt>In store</dt><dd>{{$l.OnHandText}} of {{num $l.Received}} received</dd>
+<dt>Supplier</dt><dd>{{or $l.Supplier "Not set"}}</dd><dt>Artwork version</dt><dd>{{or $l.Artwork "Not set"}}</dd><dt>Use by</dt><dd>{{date $l.Expiry}}</dd>{{if $l.StatusNote}}<dt>Last decision</dt><dd>{{$l.StatusNote}}</dd>{{end}}</dl></section>
+{{if can $ "supervisor"}}<div class="grid two">
+<section class="card"><h2>Release or block</h2><form method="post" action="/lots/{{$l.ID}}/status">{{csrf $}}{{template "fields" .D.Status}}<button type="submit">Change the state</button></form></section>
+<section class="card"><h2>Stock count</h2><form method="post" action="/lots/{{$l.ID}}/count">{{csrf $}}<input type="hidden" name="expected" value="{{$l.OnHand}}">{{template "fields" .D.Count}}<button type="submit">Book the count</button></form></section></div>{{end}}
+<h2>Batches that used this lot</h2>
+<div class="table-wrap"><table><thead><tr><th>Order</th><th>Product</th><th>Batch</th><th class="num">Issued</th><th class="num">Returned</th><th class="num">Wasted</th><th class="num">Consumed</th></tr></thead>
+<tbody>{{range $l.Uses}}<tr><td><a href="/orders/{{.Order.ID}}">{{.Order.Number}}</a></td><td>{{.Product.Label}}</td><td>{{.Order.Batch}}</td><td class="num">{{num .Issued}}</td><td class="num">{{num .Returned}}</td><td class="num">{{num .Wasted}}</td><td class="num">{{num .Net}}</td></tr>
+{{else}}<tr><td colspan="7" class="empty">Not used yet.</td></tr>{{end}}</tbody></table></div>
+<h2>Stock ledger</h2>
+<div class="table-wrap"><table><thead><tr><th>Time</th><th>Movement</th><th class="num">Change</th><th class="num">Balance</th><th>Note</th><th>By</th></tr></thead>
+<tbody>{{range $l.Shown}}<tr><td>{{datetime .CreatedAt}}</td><td>{{.Kind}}{{if .OrderID}} <a href="/orders/{{.OrderID}}">order</a>{{end}}</td><td class="num">{{num .Qty}}</td><td class="num">{{num .Balance}}</td><td>{{.Note}}</td><td>{{.By}}</td></tr>{{end}}</tbody></table></div>
+{{pager $l.Pager}}{{template "history" $l.History}}
+{{end}}

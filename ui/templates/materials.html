@@ -1,0 +1,7 @@
+{{define "content"}}
+<div class="page-head"><h1>Materials</h1><div class="actions">{{if can $ "supervisor"}}<a class="button" href="/materials/new">Add material</a>{{end}}</div></div>
+<form class="filters" method="get" action="/materials">{{template "fields" .D.Search}}<button type="submit">Show</button></form>
+<div class="table-wrap"><table><thead><tr><th>Material</th><th>Counted in</th><th class="num">Limits</th><th class="num">Planned waste</th><th class="num">Cost</th><th></th></tr></thead>
+<tbody>{{range .D.Rows}}<tr><td><a href="/materials/{{.ID}}">{{.Label}}</a></td><td>{{.Unit}}</td><td class="num">{{.Low}} to {{.High}}%</td><td class="num">{{pct .StdWaste}}</td><td class="num">{{.Cost}}</td><td>{{if .Printed}}{{badge "info" "Printed"}} {{end}}{{if not .Active}}{{badge "muted" "Not in use"}}{{end}}</td></tr>
+{{else}}<tr><td colspan="6" class="empty">No materials found.</td></tr>{{end}}</tbody></table></div>{{pager .D.Pager}}
+{{end}}

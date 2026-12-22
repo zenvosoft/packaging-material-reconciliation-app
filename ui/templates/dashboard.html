@@ -1,0 +1,19 @@
+{{define "content"}}
+<div class="page-head"><h1>Dashboard</h1><div class="actions">{{if can $ "supervisor"}}<a class="button" href="/orders/new">Plan an order</a>{{end}}{{if can $ "operator"}}<a class="button ghost" href="/lots/new">Receive a lot</a>{{end}}</div></div>
+{{if .D.Unbalanced}}<p class="flash error">The stock of these lots does not match their ledger. This points to damaged data. {{range .D.Unbalanced}}<a href="/lots/{{.ID}}">{{.Number}}</a> {{end}}</p>{{end}}
+<div id="live" data-refresh="60">
+<div class="stats">
+  <div class="stat"><strong>{{len .D.Running}}</strong><span>orders packing now</span></div>
+  <div class="stat{{if .D.ToReconcile}} warn{{end}}"><strong>{{len .D.ToReconcile}}</strong><span>orders to reconcile</span></div>
+  <div class="stat{{if .D.Approvals}} warn{{end}}"><strong>{{.D.Approvals}}</strong><span>explanations to approve</span></div>
+  <div class="stat"><strong>{{.D.Quarantine}}</strong><span>lots in quarantine</span></div>
+  <div class="stat"><strong>{{if .D.Closed}}{{pct .D.FirstTimeRate}}{{else}}–{{end}}</strong><span>of {{.D.Closed}} orders within limits at once, 30 days</span></div>
+  <div class="stat{{if gt .D.OverCost 0.0}} warn{{end}}"><strong>{{printf "%.2f" .D.OverCost}}</strong><span>cost above standard, 30 days</span></div>
+</div>
+{{if .D.ToReconcile}}<h2>To reconcile, oldest first</h2>{{template "ordertable" .D.ToReconcile}}{{end}}
+<h2>Packing now</h2>{{template "ordertable" .D.Running}}
+{{if .D.Planned}}<h2>Planned</h2>{{template "ordertable" .D.Planned}}{{end}}
+</div>
+{{if .D.Expired}}<h2>Expired lots with stock</h2>{{template "lottable" .D.Expired}}{{end}}
+<section class="card"><h2>Cost of waste by reason, 30 days</h2>{{bars .D.Chart}}</section>
+{{end}}

@@ -1,0 +1,8 @@
+{{define "content"}}
+<h1>Lines and waste reasons</h1>
+<div class="grid two">
+<section class="card"><h2>Packaging lines</h2>{{template "listrows" .D.Lines}}</section>
+<section class="card"><h2>Waste reasons</h2>{{template "listrows" .D.Reasons}}</section></div>
+{{if can $ "supervisor"}}<section class="card"><h2>Add an entry</h2><form class="inline" method="post" action="/lists">{{csrf $}}{{template "fields" .D.Add}}<button type="submit">Add</button></form></section>{{end}}
+{{end}}
+{{define "listrows"}}{{if .}}<table><tbody>{{range .}}<tr><td><a href="/lists/{{.ID}}/edit">{{.Code}}</a></td><td>{{.Name}}</td><td>{{if not .Active}}{{badge "muted" "Not in use"}}{{end}}</td></tr>{{end}}</tbody></table>{{else}}<p class="empty">Nothing here yet.</p>{{end}}{{end}}

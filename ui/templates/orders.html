@@ -1,0 +1,5 @@
+{{define "content"}}
+<div class="page-head"><h1>Packaging orders</h1><div class="actions">{{if can $ "supervisor"}}<a class="button" href="/orders/new">Plan an order</a>{{end}}</div></div>
+<form class="filters" method="get" action="/orders">{{template "fields" .D.Search}}<button type="submit">Show</button><a class="button ghost" href="/orders">Clear</a></form>
+{{template "ordertable" .D.Rows}}{{pager .D.Pager}}
+{{end}}
